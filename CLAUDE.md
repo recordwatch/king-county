@@ -23,7 +23,7 @@ Kent's own Corrections Facility, Kirkland PD (via NORCOM), and the Issaquah
 City Jail (added 2026-10-03).
 
 ## URLs
-- **Live site:** (not deployed yet — will be https://recordwatch.github.io/king-county-jail-roster/ once GitHub Pages is enabled)
+- **Live site:** https://king.wajaildata.org (custom domain added 2026-11-28; the old github.io URL redirects here)
 - **GitHub repo:** not yet created — will live at github.com/recordwatch/king-county-jail-roster
 - **Sources:**
   - King County DAJD: https://data.kingcounty.gov/resource/j56h-zgnm.json (Socrata Open Data)
@@ -183,7 +183,7 @@ Since 2026-10-03, at the user's request, the Stats Agencies tab combines SCORE, 
 
 ## Live
 - Repo: https://github.com/recordwatch/king-county (note: not `king-county-jail-roster` -- the user asked to use the already-existing empty `king-county` repo name instead)
-- Site: https://recordwatch.github.io/king-county/
+- Site: https://king.wajaildata.org
 
 ## Known open items (raised by the user 2026-09-14/15, not yet built)
 These are real product/scope decisions, not bugs -- flagged here so future work doesn't have to rediscover them:
