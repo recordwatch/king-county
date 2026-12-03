@@ -141,6 +141,7 @@ CREATE TABLE bookings (
 CREATE TABLE charges (
   charge_id          INTEGER PRIMARY KEY,
   booking_id         TEXT NOT NULL REFERENCES bookings(booking_id),
+  name               TEXT,                   -- the booking's name, copied from bookings
   source             TEXT NOT NULL,
   seq                INTEGER NOT NULL,       -- order on the booking, from 0
   charge             TEXT,
@@ -170,6 +171,7 @@ CREATE TABLE booking_history (
   history_id         INTEGER PRIMARY KEY,
   source             TEXT NOT NULL,          -- score | kc_dajd
   person_key         TEXT,
+  name               TEXT,                   -- the person's name, copied from the parent booking
   booking_id         TEXT NOT NULL REFERENCES bookings(booking_id), -- the booking it was captured with
   booking_number     TEXT,
   is_this_booking    INTEGER NOT NULL,       -- 1 if booking_number = the parent booking's number
@@ -202,12 +204,12 @@ export function buildDb(outFile, dataDir = DATA_DIR) {
   db.exec(SCHEMA);
 
   const insBooking = db.prepare(`INSERT INTO bookings VALUES (${Array(29).fill('?').join(',')})`);
-  const insCharge = db.prepare(`INSERT INTO charges (booking_id, source, seq, charge, offense_code, rcw, court, cause_number, court_case, warrant,
+  const insCharge = db.prepare(`INSERT INTO charges (booking_id, name, source, seq, charge, offense_code, rcw, court, cause_number, court_case, warrant,
     bail, bail_amount, bond_type, charge_status, disposition, release_reason, release_code, release_type, arrest_agency, billing_agency, arrest_date_at, arrest_date_raw, charge_date_at, charge_date_raw)
-    VALUES (${Array(24).fill('?').join(',')})`);
-  const insHistory = db.prepare(`INSERT INTO booking_history (source, person_key, booking_id, booking_number, is_this_booking, booked_at, booked_at_raw,
+    VALUES (${Array(25).fill('?').join(',')})`);
+  const insHistory = db.prepare(`INSERT INTO booking_history (source, person_key, name, booking_id, booking_number, is_this_booking, booked_at, booked_at_raw,
     arrested_at, arrested_at_raw, released_at, released_at_raw, release_type, booking_status)
-    VALUES (${Array(13).fill('?').join(',')})`);
+    VALUES (${Array(14).fill('?').join(',')})`);
 
   db.exec('BEGIN');
   for (const source of SOURCES) {
@@ -232,7 +234,7 @@ export function buildDb(outFile, dataDir = DATA_DIR) {
         e.releaseReversals && e.releaseReversals.length ? JSON.stringify(e.releaseReversals) : null,
       );
       charges.forEach((c, i) => insCharge.run(
-        bookingId, source, i, str(c.charge), str(c.offenseCode), str(c.rcw), str(c.court), str(c.causeNumber), str(c.courtCase), str(c.warrant),
+        bookingId, str(e.name), source, i, str(c.charge), str(c.offenseCode), str(c.rcw), str(c.court), str(c.causeNumber), str(c.courtCase), str(c.warrant),
         str(c.bail), parseMoney(c.bail), str(c.bondType), str(c.chargeStatus), str(c.disposition), str(c.releaseReason), str(c.releaseCode),
         str(c.releaseType), str(c.arrestAgency), str(c.billingAgency),
         toUtcIso(c.arrestDate, `${source}.charges.arrestDate`), str(c.arrestDate),
@@ -241,7 +243,7 @@ export function buildDb(outFile, dataDir = DATA_DIR) {
       if ((source === 'score' || source === 'kc_dajd') && Array.isArray(e.bookingHistory)) {
         for (const b of e.bookingHistory) {
           insHistory.run(
-            source, pk, bookingId, str(b.bookingNumber), b.bookingNumber === e.bookingNumber ? 1 : 0,
+            source, pk, str(e.name), bookingId, str(b.bookingNumber), b.bookingNumber === e.bookingNumber ? 1 : 0,
             toUtcIso(b.dateBooked, `${source}.bookingHistory.dateBooked`), str(b.dateBooked),
             toUtcIso(b.dateArrested, `${source}.bookingHistory.dateArrested`), str(b.dateArrested),
             // SCORE's "In SCORE Custody" placeholder isn't a date.
