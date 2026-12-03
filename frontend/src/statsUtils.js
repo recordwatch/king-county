@@ -66,6 +66,13 @@ export function classifySeverity(rawCharge) {
   return 'Unknown'
 }
 
+// A "No Bail" hold isn't a dollar amount, whatever number sits next to it:
+// Issaquah prints $1,000,000,000 (once $999,999,999, sometimes $0) and SCORE
+// $0.00 there. Shown as "No bail" on cards and left out of bail amounts.
+export function isNoBail(c) {
+  return /^no bail$/i.test((c?.bondType || '').trim())
+}
+
 export function parseBail(bailStr) {
   if (!bailStr) return null
   const m = bailStr.replace(/,/g, '').match(/\$([\d.]+)/)
@@ -237,7 +244,9 @@ const RELEASE_REASON_SOURCES = ['score', 'kc_dajd']
 // bail/bond field at all (confirmed against its raw schema).
 // Issaquah: per charge too, though some bookings repeat one amount on every
 // charge of a citation (2026-10-03: BRADLEY, $5,050 x4 across 2 citations),
-// which may be a total rather than a per-charge figure.
+// which may be a total rather than a per-charge figure. Unknown (asked the
+// user 2026-11-22): 32 of 178 bookings repeat one amount on every charge,
+// 16 have different amounts, often one per citation.
 const BAIL_UNIT = { score: 'charge', kent: 'charge', kirkland: 'booking', issaquah: 'charge', kc_dajd: null }
 
 function bailStatsFor(entries, unit) {
@@ -256,7 +265,7 @@ function bailStatsFor(entries, unit) {
   if (unit === 'booking') {
     for (const e of entries) {
       const charges = e.charges || []
-      const amt = charges.map(c => parseBail(c.bail)).find(v => v > 0)
+      const amt = charges.filter(c => !isNoBail(c)).map(c => parseBail(c.bail)).find(v => v > 0)
       if (!amt) continue
       const cats = new Set(charges.filter(c => c.charge).map(c => categorizeCharge(c.charge)))
       pushCategorized(amt, cats.size ? cats : ['Other'])
@@ -264,6 +273,7 @@ function bailStatsFor(entries, unit) {
   } else {
     for (const e of entries) {
       for (const c of e.charges || []) {
+        if (isNoBail(c)) continue
         const amt = parseBail(c.bail)
         if (!amt || amt <= 0) continue
         pushCategorized(amt, [categorizeCharge(c.charge)])
@@ -318,7 +328,7 @@ export function canonicalAgency(source, raw) {
     return SCORE_NOT_CITY_POLICE.has(name.toLowerCase()) ? titleCase(name) : `${titleCase(name)} Police`
   }
   // Issaquah: "Issaquah Police (ISS)" -> "Issaquah Police"; an untranslated
-  // code ("SNO") stays as is.
+  // code ("OSA") stays as is.
   if (source === 'issaquah') return name.replace(/ \([A-Z]+\)$/, '')
   return name
 }

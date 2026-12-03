@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { sourceLabel, entryLagNote } from '../sources'
 import { parseEntryDate, displayEntryDate } from '../dates'
+import { isNoBail } from '../statsUtils'
 
 function calcTimeHeld(source, start, end) {
   if (!start || !end) return null
@@ -50,7 +51,9 @@ function ChargeRow({ c }) {
       {c.rcw && <div className="charge-rcw">RCW/ORD: {c.rcw}</div>}
       {c.warrant && <div className="charge-warrant">Warrant/Citation: {c.warrant}</div>}
       {c.arrestAgency && <div className="charge-agency">Arresting agency: {c.arrestAgency}</div>}
-      {c.bail && <div className="charge-bail">Bail: {c.bail}{c.bondType && ` (${c.bondType})`}</div>}
+      {isNoBail(c)
+        ? <div className="charge-bail">Bail: No bail</div>
+        : c.bail && <div className="charge-bail">Bail: {c.bail}{c.bondType && ` (${c.bondType})`}</div>}
       {c.disposition && (
         <div className="charge-disposition">Disposition: {c.disposition}{c.dispositionDate && ` — ${c.dispositionDate}`}</div>
       )}
