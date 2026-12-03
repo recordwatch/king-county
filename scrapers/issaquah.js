@@ -59,18 +59,32 @@ const HEADERS = {
 };
 
 // Agency and court codes, translated only where the meaning is certain;
-// anything else is shown as the raw code. Unconfirmed codes (2026-10-03):
-// NBPD, SNO, OSA (agencies), IQM, OTHR (courts).
+// anything else is shown as the raw code. Names match the KC jail lookup's
+// spelling where it has the same agency, so the Stats Agencies tab merges
+// them. Confirmed by the user 2026-11-22: SNO, NBPD, DUVL, SAMM, WSP, SPD,
+// BPD (Bellevue), NEWC, IDC, SMC, BDC. Still unknown: OSA (agency), IQM and
+// OTHR (courts).
 const AGENCY_NAMES = {
   ISS: 'Issaquah Police',
   FPD: 'Federal Way Police',
   FWPD: 'Federal Way Police',
   MIPD: 'Mercer Island Police',
+  SNO: "Snohomish County Sheriff's Office",
+  NBPD: 'North Bend Police',
+  DUVL: 'Duvall Police',
+  SAMM: 'Sammamish Police',
+  WSP: 'Washington State Patrol',
+  SPD: 'Seattle Police',
+  BPD: 'Bellevue Police',
+  NEWC: 'Newcastle Police',
 };
 const COURT_NAMES = {
   FWM: 'Federal Way Municipal Court',
   MIM: 'Mercer Island Municipal Court',
   KCDC: 'King County District Court',
+  IDC: 'Issaquah District Court',
+  SMC: 'Seattle Municipal Court',
+  BDC: 'Bellevue District Court',
 };
 
 function cleanText(s) {
@@ -81,6 +95,32 @@ function cleanText(s) {
 function label(code, names) {
   if (!code) return null;
   return names[code] ? `${names[code]} (${code})` : code;
+}
+
+// Re-derives a stored charge's agency/court labels from its saved raw codes,
+// so a code translated after the record was written (released people are
+// never re-read from the page) shows the same name as a new record. Returns
+// how many labels changed. Records written before the codes were stored
+// (no *Code field) are left alone.
+export function relabelCharge(c) {
+  let changed = 0;
+  for (const [field, codeField, names] of [
+    ['arrestAgency', 'arrestAgencyCode', AGENCY_NAMES],
+    ['court', 'courtCode', COURT_NAMES],
+    ['billingAgency', 'billingAgencyCode', AGENCY_NAMES],
+  ]) {
+    if (!c || !c[codeField]) continue;
+    const want = label(c[codeField], names);
+    if (c[field] !== want) { c[field] = want; changed++; }
+  }
+  return changed;
+}
+
+// runScrape's relabelStored hook: every stored record, in both files.
+export function relabelStored(entries) {
+  let changed = 0;
+  for (const e of entries) for (const c of e.charges || []) changed += relabelCharge(c);
+  return changed;
 }
 
 // "17:00:00 07/24/2026" (Pacific) -> "07/24/2026, 17:00:00", the same shape

@@ -80,6 +80,7 @@ const SOURCES = {
     // no times, only confirms a release (see scrapers/issaquah.js).
     fetchRoster: issaquah.scrapeRoster,
     fetchReleaseTimes: issaquah.fetchReleaseTimes,
+    relabelStored: issaquah.relabelStored,
   },
   kcdajd: {
     sourceId: 'kc_dajd',
