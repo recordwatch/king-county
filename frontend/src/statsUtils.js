@@ -69,8 +69,14 @@ export function classifySeverity(rawCharge) {
 // A "No Bail" hold isn't a dollar amount, whatever number sits next to it:
 // Issaquah prints $1,000,000,000 (once $999,999,999, sometimes $0) and SCORE
 // $0.00 there. Shown as "No bail" on cards and left out of bail amounts.
+// $999,999,999 or more is Issaquah's no-bail placeholder even under another
+// bond type (HINTON, "Cash or Bond" $1,000,000,000; user's call 2026-12-08).
+export const NO_BAIL_PLACEHOLDER = 999999999
+
 export function isNoBail(c) {
-  return /^no bail$/i.test((c?.bondType || '').trim())
+  if (/^no bail$/i.test((c?.bondType || '').trim())) return true
+  const amt = parseBail(c?.bail)
+  return amt !== null && amt >= NO_BAIL_PLACEHOLDER
 }
 
 export function parseBail(bailStr) {
