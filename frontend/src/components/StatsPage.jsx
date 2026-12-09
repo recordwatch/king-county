@@ -332,7 +332,8 @@ function BailTab({ stats }) {
         dataset has no bail field; bail from the county&apos;s jail lookup is shown on booking cards but isn&apos;t
         counted in the bail amounts below yet. Issaquah lists a bond amount per charge and is counted per charge,
         though some bookings repeat the same amount on every charge, which may be a total. A &quot;No Bail&quot; hold
-        isn&apos;t a dollar amount and isn&apos;t counted (Issaquah lists those as $1,000,000,000).
+        isn&apos;t a dollar amount and isn&apos;t counted (Issaquah lists those as $1,000,000,000, and that amount
+        is treated as no bail whatever the bond type says).
       </div>
       <ReleasedWithBail stats={stats} />
       <ReleaseReasonsSection stats={stats} />
