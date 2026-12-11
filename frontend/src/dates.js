@@ -47,3 +47,36 @@ export function displayEntryDate(source, raw) {
   const h12 = p.hour % 12 || 12
   return `${pad(p.month)}/${pad(p.day)}/${p.year} ${pad(h12)}:${pad(p.minute)} ${p.hour >= 12 ? 'PM' : 'AM'}`
 }
+
+// "YYYY-MM-DD" (Pacific) for grouping rows by day; null if it doesn't parse.
+export function entryDayKey(source, raw) {
+  const p = entryDateParts(source, raw)
+  if (!p) return null
+  const pad = n => String(n).padStart(2, '0')
+  return `${p.year}-${pad(p.month)}-${pad(p.day)}`
+}
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+
+// "Wednesday, December 9" for a "YYYY-MM-DD" key (the year is added when it
+// isn't this year). The weekday is worked out from the digits (Sakamoto's
+// method), so no Date object can shift the day.
+export function dayHeading(key) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key || '')
+  if (!m) return 'Date unknown'
+  const year = +m[1], month = +m[2], day = +m[3]
+  const t = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4]
+  const y = month < 3 ? year - 1 : year
+  const wd = (y + Math.floor(y / 4) - Math.floor(y / 100) + Math.floor(y / 400) + t[month - 1] + day) % 7
+  const thisYear = +new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', year: 'numeric' }).format(new Date())
+  return `${WEEKDAYS[wd]}, ${MONTHS[month - 1]} ${day}${year !== thisYear ? `, ${year}` : ''}`
+}
+
+// "4:07 PM" (Pacific for KC DAJD's UTC values); '' if it doesn't parse.
+export function entryTime(source, raw) {
+  const p = entryDateParts(source, raw)
+  if (!p) return ''
+  const h12 = p.hour % 12 || 12
+  return `${h12}:${String(p.minute).padStart(2, '0')} ${p.hour >= 12 ? 'PM' : 'AM'}`
+}

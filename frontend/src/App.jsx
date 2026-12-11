@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { HashRouter, Routes, Route, Link } from 'react-router-dom'
+import { HashRouter, Routes, Route } from 'react-router-dom'
 import Header from './components/Header'
 import ContactFooter from './components/ContactFooter'
 import StatBar from './components/StatBar'
@@ -7,7 +7,7 @@ import BookingCard from './components/BookingCard'
 import HistoryLog from './components/HistoryLog'
 import StatsPage from './components/StatsPage'
 import { SOURCES } from './sources'
-import { parseEntryDate, entryDateParts } from './dates'
+import { parseEntryDate, entryDayKey, dayHeading } from './dates'
 
 // Each source is scraped independently into its own data/<id>/ directory —
 // merge them here rather than in scrape.js so a slow/failed source never
@@ -58,52 +58,63 @@ async function loadCombinedStatus() {
   return { inCustody, bySource }
 }
 
-function getDateLabel(entry, field = 'firstSeen') {
-  const raw = entry[field] || entry.bookingDate || ''
-  const p = entryDateParts(entry.source, raw)
-  if (!p) return raw.split(',')[0].trim()
-  const month = String(p.month).padStart(2, '0')
-  const day = String(p.day).padStart(2, '0')
-  return `${month}/${day}/${p.year}`
+// The lede under the masthead: the in-custody sentence (or a page title), the
+// name search and the source filter (Mason's roster page layout).
+function Page({ status, title, search, setSearch, source, setSource, children }) {
+  return (
+    <>
+      <section className="lede" aria-label={title || 'Search'}>
+        {title
+          ? <p className="serif">{title.text}{title.sub && <span className="lede-sub">{title.sub}</span>}</p>
+          : status && <StatBar status={status} />}
+        {setSearch && (
+          <div className="lede-controls">
+            <label className="sr-only" htmlFor="name-search">Search by name</label>
+            <input
+              id="name-search"
+              type="search"
+              placeholder="Search by name..."
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              className="search-input"
+            />
+            {setSource && <SourceFilter value={source} onChange={setSource} />}
+          </div>
+        )}
+      </section>
+      {children}
+    </>
+  )
 }
 
-function BookingLog({ entries, grouped = false, groupBy = 'firstSeen' }) {
+function BookingLog({ entries, groupBy }) {
   if (entries.length === 0) {
     return <div className="empty">No records match your search.</div>
   }
 
-  if (!grouped) {
-    return (
-      <div className="log">
-        <div className="log-count">{entries.length} record{entries.length !== 1 ? 's' : ''}</div>
-        {entries.map(entry => (
-          <BookingCard key={`${entry.source}:${entry.idnum}`} entry={entry} />
-        ))}
-      </div>
-    )
-  }
-
+  // One group per day, in the order the days first appear (as before); a time
+  // that doesn't parse goes under "Date unknown".
   const groups = []
-  const seen = {}
+  const byKey = {}
   for (const entry of entries) {
-    const date = getDateLabel(entry, groupBy)
-    if (!seen[date]) {
-      seen[date] = []
-      groups.push({ date, entries: seen[date] })
+    const key = entryDayKey(entry.source, entry[groupBy] || entry.bookingDate || entry.firstSeen) || ''
+    if (!byKey[key]) {
+      byKey[key] = { key, entries: [] }
+      groups.push(byKey[key])
     }
-    seen[date].push(entry)
+    byKey[key].entries.push(entry)
   }
 
   return (
     <div className="log">
       <div className="log-count">{entries.length} record{entries.length !== 1 ? 's' : ''}</div>
-      {groups.map(({ date, entries: group }) => (
-        <div key={date}>
-          <div className="date-separator">{date}</div>
+      {groups.map(({ key, entries: group }) => (
+        <section key={key || 'unknown'}>
+          <h2 className="date-label serif">{dayHeading(key)}</h2>
           {group.map(entry => (
             <BookingCard key={`${entry.source}:${entry.idnum}`} entry={entry} />
           ))}
-        </div>
+        </section>
       ))}
     </div>
   )
@@ -111,12 +122,15 @@ function BookingLog({ entries, grouped = false, groupBy = 'firstSeen' }) {
 
 function SourceFilter({ value, onChange }) {
   return (
-    <select className="source-select" value={value} onChange={e => onChange(e.target.value)}>
-      <option value="all">All Sources</option>
-      {SOURCES.map(s => (
-        <option key={s.id} value={s.id}>{s.label}</option>
-      ))}
-    </select>
+    <>
+      <label className="sr-only" htmlFor="source-filter">Jail</label>
+      <select id="source-filter" className="source-select" value={value} onChange={e => onChange(e.target.value)}>
+        <option value="all">All Sources</option>
+        {SOURCES.map(s => (
+          <option key={s.id} value={s.id}>{s.label}</option>
+        ))}
+      </select>
+    </>
   )
 }
 
@@ -148,41 +162,26 @@ function InCustodyPage() {
   const filtered = applyFilters(log, search, source)
 
   return (
-    <div className="app">
-      <Header />
-      {status && <StatBar status={status} />}
-      <div className="controls">
-        <input
-          type="text"
-          placeholder="Search by name..."
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          className="search-input"
-        />
-        <SourceFilter value={source} onChange={setSource} />
-        <div className="filter-tabs">
-          <Link to="/" className="active">In Custody</Link>
-          <Link to="/released">Released</Link>
-          <Link to="/history">History</Link>
-        </div>
-      </div>
-      {loading ? <div className="loading">Loading records...</div> : <BookingLog entries={filtered} grouped groupBy="bookingDate" />}
-    </div>
+    <Page status={status} search={search} setSearch={setSearch} source={source} setSource={setSource}>
+      {loading ? <div className="loading">Loading records...</div> : <BookingLog entries={filtered} groupBy="bookingDate" />}
+    </Page>
   )
 }
 
 function ReleasedPage() {
   const [log, setLog] = useState([])
+  const [status, setStatus] = useState(null)
   const [search, setSearch] = useState('')
   const [source, setSource] = useState('all')
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    loadCombinedLog().then(logData => {
+    Promise.all([loadCombinedLog(), loadCombinedStatus()]).then(([logData, statusData]) => {
       const released = logData
         .filter(e => e.status === 'released')
         .sort((a, b) => parseEntryDate(b.source, b.releasedAt) - parseEntryDate(a.source, a.releasedAt))
       setLog(released)
+      setStatus(statusData)
       setLoading(false)
     })
   }, [])
@@ -190,30 +189,15 @@ function ReleasedPage() {
   const filtered = applyFilters(log, search, source)
 
   return (
-    <div className="app">
-      <Header />
-      <div className="controls">
-        <input
-          type="text"
-          placeholder="Search by name..."
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          className="search-input"
-        />
-        <SourceFilter value={source} onChange={setSource} />
-        <div className="filter-tabs">
-          <Link to="/">In Custody</Link>
-          <Link to="/released" className="active">Released</Link>
-          <Link to="/history">History</Link>
-        </div>
-      </div>
-      {loading ? <div className="loading">Loading records...</div> : <BookingLog entries={filtered} grouped groupBy="releasedAt" />}
-    </div>
+    <Page status={status} search={search} setSearch={setSearch} source={source} setSource={setSource}>
+      {loading ? <div className="loading">Loading records...</div> : <BookingLog entries={filtered} groupBy="releasedAt" />}
+    </Page>
   )
 }
 
 function HistoryPage() {
   const [log, setLog] = useState([])
+  const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -225,30 +209,28 @@ function HistoryPage() {
   }, [])
 
   return (
-    <div className="app">
-      <Header />
-      <div className="controls">
-        <div className="filter-tabs">
-          <Link to="/">In Custody</Link>
-          <Link to="/released">Released</Link>
-          <Link to="/history" className="active">History</Link>
-        </div>
-      </div>
-      {loading ? <div className="loading">Loading records...</div> : <HistoryLog entries={log} />}
-    </div>
+    <Page
+      title={{ text: 'Booked and Released Log', sub: 'Record of all bookings and releases, newest first' }}
+      search={search} setSearch={setSearch}
+    >
+      {loading ? <div className="loading">Loading records...</div> : <HistoryLog entries={log} search={search} />}
+    </Page>
   )
 }
 
 export default function App() {
   return (
     <HashRouter>
-      <Routes>
-        <Route path="/" element={<InCustodyPage />} />
-        <Route path="/released" element={<ReleasedPage />} />
-        <Route path="/history" element={<HistoryPage />} />
-        <Route path="/stats" element={<StatsPage />} />
-      </Routes>
-      <ContactFooter />
+      <div className="app">
+        <Header />
+        <Routes>
+          <Route path="/" element={<InCustodyPage />} />
+          <Route path="/released" element={<ReleasedPage />} />
+          <Route path="/history" element={<HistoryPage />} />
+          <Route path="/stats" element={<StatsPage />} />
+        </Routes>
+        <ContactFooter />
+      </div>
     </HashRouter>
   )
 }

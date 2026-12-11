@@ -1,6 +1,4 @@
 import { Fragment, useState, useEffect, useMemo } from 'react'
-import { Link } from 'react-router-dom'
-import Header from './Header'
 import HBarList from './HBarList'
 import { computeStats } from '../statsUtils'
 import { SOURCES, sourceLabel, combinedLagNote } from '../sources'
@@ -36,6 +34,20 @@ function fmtDays(n) {
   return `${n.toFixed(1)}d`
 }
 
+// Summary numbers in the ledger card, as on Mason's stats page.
+function Ledger({ children }) {
+  return <div className="ledger-card"><table className="ledger"><tbody>{children}</tbody></table></div>
+}
+
+function LedgerRow({ num, label, sub, gold }) {
+  return (
+    <tr>
+      <th scope="row">{label}{sub && <span>{sub}</span>}</th>
+      <td className={gold ? 'serif gold' : 'serif'}>{num}</td>
+    </tr>
+  )
+}
+
 function fmtDate(d) {
   if (!d) return '—'
   return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
@@ -43,7 +55,7 @@ function fmtDate(d) {
 
 function DataMeta({ stats, status }) {
   return (
-    <div className="section-note">
+    <div className="stats-card-note">
       {stats.totals.totalBookings.toLocaleString()} bookings tracked
       {stats.totals.dateRange && <> &nbsp;·&nbsp; {fmtDate(stats.totals.dateRange.min)} – {fmtDate(stats.totals.dateRange.max)}</>}
       <br />
@@ -55,8 +67,8 @@ function DataMeta({ stats, status }) {
 function StayLengthTable({ stats }) {
   return (
     <div>
-      <div className="section-title">Stay Length by Source</div>
-      <div className="section-note">
+      <div className="stats-section-title">Stay Length by Source</div>
+      <div className="stats-card-note">
         Only counts releases with a real, source-published release time (labeled "county" internally) — a source
         with no such times published shows no number rather than a guess based on when our scraper noticed the
         person gone. King County DAJD only pulls a rolling 60-day booking window, so stays that began more than 60
@@ -91,7 +103,7 @@ function StayLengthTable({ stats }) {
           ))}
         </tbody>
       </table>
-      <div className="section-note">
+      <div className="stats-card-note">
         A transfer to another agency ends the stay at this jail, but the person stays in custody, so SCORE and King
         County DAJD are also shown with transfers split out, using each source&apos;s published release reason.
         {stats.stayLength.filter(r => r.split?.noReason > 0).map(r => (
@@ -132,9 +144,9 @@ function ReleaseReasonBlock({ sourceId, data }) {
         n = {data.n} releases with a published reason
         {data.dateRange && <> &nbsp;·&nbsp; released {fmtDate(data.dateRange.min)} – {fmtDate(data.dateRange.max)}</>}
       </div>
-      {RELEASE_REASON_NOTE[sourceId] && <div className="section-note">{RELEASE_REASON_NOTE[sourceId]}</div>}
-      {data.noReason > 0 && <div className="section-note">{data.noReason} other release{data.noReason !== 1 ? 's have' : ' has'} no published reason and {data.noReason !== 1 ? 'are' : 'is'} not counted.</div>}
-      {data.multi > 0 && <div className="section-note">{data.multi} release{data.multi !== 1 ? 's list' : ' lists'} two reasons and {data.multi !== 1 ? 'are' : 'is'} counted under both, so the percentages add up to slightly more than 100%.</div>}
+      {RELEASE_REASON_NOTE[sourceId] && <div className="stats-card-note">{RELEASE_REASON_NOTE[sourceId]}</div>}
+      {data.noReason > 0 && <div className="stats-card-note">{data.noReason} other release{data.noReason !== 1 ? 's have' : ' has'} no published reason and {data.noReason !== 1 ? 'are' : 'is'} not counted.</div>}
+      {data.multi > 0 && <div className="stats-card-note">{data.multi} release{data.multi !== 1 ? 's list' : ' lists'} two reasons and {data.multi !== 1 ? 'are' : 'is'} counted under both, so the percentages add up to slightly more than 100%.</div>}
       <table className="stats-table">
         <thead><tr><th>How they left</th><th>n</th><th>%</th></tr></thead>
         <tbody>
@@ -163,8 +175,8 @@ function ReleaseReasonBlock({ sourceId, data }) {
 function ReleasedWithBail({ stats }) {
   return (
     <div>
-      <div className="section-title">% Released on Bail or Bond</div>
-      <div className="section-note">
+      <div className="stats-section-title">% Released on Bail or Bond</div>
+      <div className="stats-card-note">
         Uses each source&apos;s published release reason, not whether bail was set — bail being set doesn&apos;t
         mean the person paid it. SCORE: release type &quot;RELEASED - CASH BAIL OR BOND&quot; from the person&apos;s
         booking list. King County DAJD: county dataset release reasons &quot;Bail&quot; or &quot;Bond&quot; (release on
@@ -201,8 +213,8 @@ function ReleasedWithBail({ stats }) {
 function ReleaseReasonsSection({ stats }) {
   return (
     <div>
-      <div className="section-title">How People Left Custody</div>
-      <div className="section-note">
+      <div className="stats-section-title">How People Left Custody</div>
+      <div className="stats-card-note">
         From each source&apos;s own published release reason, per source — never combined. Transfers to another
         agency are their own group: the person left this jail but not custody. The jails hold different
         populations, so the sources shouldn&apos;t be compared directly.
@@ -217,27 +229,13 @@ function SummaryTab({ stats, status }) {
   return (
     <div>
       <DataMeta stats={stats} status={status} />
-      <div className="stats-grid">
-        <div className="stat-card">
-          <div className="stat-card-num">{t.totalBookings}</div>
-          <div className="stat-card-label">Total Bookings</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-card-num">{t.inCustody}</div>
-          <div className="stat-card-label">In Custody</div>
-          {combinedLagNote() && <div className="stat-card-sub">{combinedLagNote()}</div>}
-        </div>
-        <div className="stat-card">
-          <div className="stat-card-num">{t.released}</div>
-          <div className="stat-card-label">Releases Tracked</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-card-num">{t.avgCharges?.toFixed(1) ?? '—'}</div>
-          <div className="stat-card-label">Avg Charges / Booking</div>
-          <div className="stat-card-sub">median {t.medianCharges ?? '—'}, max {t.maxCharges}</div>
-        </div>
-      </div>
-      <div className="section-note">
+      <Ledger>
+        <LedgerRow num={t.totalBookings} label="Total Bookings" />
+        <LedgerRow num={t.inCustody} label="In Custody" sub={combinedLagNote() || undefined} gold />
+        <LedgerRow num={t.released} label="Releases Tracked" />
+        <LedgerRow num={t.avgCharges?.toFixed(1) ?? '—'} label="Avg Charges / Booking" sub={`median ${t.medianCharges ?? '—'}, max ${t.maxCharges}`} />
+      </Ledger>
+      <div className="stats-card-note">
         "In Custody" includes people on electronic home detention and in other non-jail contract facilities, not
         just physical jail beds. The same person can appear in both the Kent and King County DAJD counts at once —
         some Kent-booked people are actually housed at King County's MRJC/KCCF.
@@ -250,8 +248,8 @@ function SummaryTab({ stats, status }) {
 function TrendsTab({ stats }) {
   return (
     <div>
-      <div className="section-title">Bookings by Day of Week</div>
-      <div className="section-note">By actual booking timestamp, not when our scraper first saw the entry.</div>
+      <div className="stats-section-title">Bookings by Day of Week</div>
+      <div className="stats-card-note">By actual booking timestamp, not when our scraper first saw the entry.</div>
       <HBarList items={stats.trends.byWeekday} />
     </div>
   )
@@ -261,16 +259,16 @@ function CrimeTypesTab({ stats }) {
   const { categories, severities, topOffenses } = stats.crimeTypes
   return (
     <div>
-      <div className="section-title">Crime Categories</div>
-      <div className="section-note">Broad category per booking (deduped) — one booking can appear in multiple categories.</div>
+      <div className="stats-section-title">Crime Categories</div>
+      <div className="stats-card-note">Broad category per booking (deduped) — one booking can appear in multiple categories.</div>
       <HBarList items={categories} />
 
-      <div className="section-title">Charge Severity</div>
-      <div className="section-note">Best-effort classification per individual charge instance, inferred from charge text (WA statute tiers). Not authoritative.</div>
+      <div className="stats-section-title">Charge Severity</div>
+      <div className="stats-card-note">Best-effort classification per individual charge instance, inferred from charge text (WA statute tiers). Not authoritative.</div>
       <HBarList items={severities} />
 
-      <div className="section-title">Most Common Charges</div>
-      <div className="section-note">
+      <div className="stats-section-title">Most Common Charges</div>
+      <div className="stats-card-note">
         Every charge across all 5 sources, grouped by offense so the same charge written differently by each source
         counts once (&quot;THEFT 3RD/FTA&quot;, &quot;Theft 3&quot; and &quot;THEFT 3RD DEG&quot; are all Theft) — the same groups as
         the Agencies tab. Assault is split into Assault 4 (misdemeanor) and Assault 1–3 (felony). Charges that fit no
@@ -298,11 +296,11 @@ function BailSourceBlock({ row }) {
         <div className="empty">No bail amounts recorded yet.</div>
       ) : (
         <>
-          <div className="stats-grid">
-            <div className="stat-card"><div className="stat-card-num">{fmtMoney(row.median)}</div><div className="stat-card-label">Median</div></div>
-            <div className="stat-card"><div className="stat-card-num">{fmtMoney(Math.round(row.mean || 0))}</div><div className="stat-card-label">Mean</div></div>
-            <div className="stat-card"><div className="stat-card-num">{fmtMoney(row.max)}</div><div className="stat-card-label">Max</div></div>
-          </div>
+          <Ledger>
+            <LedgerRow num={fmtMoney(row.median)} label="Median" />
+            <LedgerRow num={fmtMoney(Math.round(row.mean || 0))} label="Mean" />
+            <LedgerRow num={fmtMoney(row.max)} label="Max" />
+          </Ledger>
           <table className="stats-table">
             <thead><tr><th>Category</th><th>Median</th><th>Mean</th><th>n</th></tr></thead>
             <tbody>
@@ -325,7 +323,7 @@ function BailSourceBlock({ row }) {
 function BailTab({ stats }) {
   return (
     <div>
-      <div className="section-note">
+      <div className="stats-card-note">
         Bail is never combined across sources — Kirkland's booking-detail page publishes one bond total for the
         whole booking (copied onto every charge in our data), so it's counted once per booking here. SCORE and Kent
         both publish a genuine bail figure per charge, so those are counted per charge. King County DAJD&apos;s county
@@ -337,7 +335,7 @@ function BailTab({ stats }) {
       </div>
       <ReleasedWithBail stats={stats} />
       <ReleaseReasonsSection stats={stats} />
-      <div className="section-title">Bail Amounts</div>
+      <div className="stats-section-title">Bail Amounts</div>
       {stats.bail.map(row => <BailSourceBlock key={row.source} row={row} />)}
     </div>
   )
@@ -347,14 +345,14 @@ function AgenciesTab({ stats }) {
   const { agencies, kcCoverage: kc } = stats.agencies
   return (
     <div>
-      <div className="section-note">
+      <div className="stats-card-note">
         Arresting agencies from SCORE, King County DAJD and Issaquah combined, counted per charge. Kent and
         Kirkland don&apos;t publish this field. The sources name agencies differently (SCORE writes
         &quot;BELLEVUE&quot;, the county &quot;Bellevue Police&quot;, Issaquah a code), so names are matched up: a city
         SCORE lists is taken to mean that city&apos;s police. Names that couldn&apos;t be matched are shown as
         written, including Issaquah codes not yet confirmed.
       </div>
-      <div className="section-note">
+      <div className="stats-card-note">
         SCORE and Issaquah list an agency on each charge. King County lists one per booking, so every charge on a
         King County booking is counted for that booking&apos;s agency. That&apos;s not always right: on SCORE, about 1 in 8
         bookings has charges from more than one agency (often a warrant or hold from another jurisdiction). King
@@ -362,7 +360,7 @@ function AgenciesTab({ stats }) {
         {kc.n.toLocaleString()} of {kc.total.toLocaleString()} King County DAJD bookings
         {kc.dateRange && <> (booked {fmtDate(kc.dateRange.min)} – {fmtDate(kc.dateRange.max)})</>}.
       </div>
-      <div className="section-note">
+      <div className="stats-card-note">
         Charges are grouped by offense, so the same charge written differently by each source counts once
         (&quot;THEFT 3RD/FTA&quot;, &quot;Theft 3&quot; and &quot;THEFT 3RD DEG&quot; are all Theft). Assault is split into
         Assault 4 (misdemeanor) and Assault 1–3 (felony). Charges that fit no group are shown as written.
@@ -423,7 +421,7 @@ function DetentionSourceBlock({ sourceId, data }) {
 function DetentionTab({ stats }) {
   return (
     <div>
-      <div className="section-note">
+      <div className="stats-card-note">
         Detention duration by charge category, per source — never combined across sources (see Stay Length on the
         Summary tab for why). Only releases with a real, source-published release time are counted. Transfers to
         another agency are included (see Stay Length on the Summary tab for figures with transfers split out). King County
@@ -440,7 +438,7 @@ function RepeatBookingsTab({ stats }) {
   const unavailable = ['kirkland', 'issaquah', 'kc_dajd']
   return (
     <div>
-      <div className="section-note">
+      <div className="stats-card-note">
         Definition: had another booking at this same jail in the 12 months before this booking.
         These are within-jail rates — bookings at other jails in this dataset are not counted.
         Kirkland, Issaquah and King County DAJD don't publish booking history data.
@@ -451,26 +449,16 @@ function RepeatBookingsTab({ stats }) {
         return (
           <div className="agency-block" key={id}>
             <div className="agency-name">{sourceLabel(id)}</div>
-            <div className="stats-grid">
-              <div className="stat-card">
-                <div className="stat-card-num">{r.rate !== null ? (r.rate * 100).toFixed(1) + '%' : '—'}</div>
-                <div className="stat-card-label">Repeat Rate</div>
-              </div>
-              <div className="stat-card">
-                <div className="stat-card-num">{r.included.toLocaleString()}</div>
-                <div className="stat-card-label">Bookings in Sample</div>
-              </div>
-              <div className="stat-card">
-                <div className="stat-card-num">{r.repeats.toLocaleString()}</div>
-                <div className="stat-card-label">Had Prior Booking</div>
-                <div className="stat-card-sub">in preceding 12 mo</div>
-              </div>
-            </div>
+            <Ledger>
+              <LedgerRow num={r.rate !== null ? (r.rate * 100).toFixed(1) + '%' : '—'} label="Repeat Rate" />
+              <LedgerRow num={r.included.toLocaleString()} label="Bookings in Sample" />
+              <LedgerRow num={r.repeats.toLocaleString()} label="Had Prior Booking" sub="in preceding 12 mo" />
+            </Ledger>
             {r.nullExcluded > 0 && (
-              <div className="section-note">{r.nullExcluded} {r.nullExcluded === 1 ? 'entry' : 'entries'} excluded — history not yet fetched.</div>
+              <div className="stats-card-note">{r.nullExcluded} {r.nullExcluded === 1 ? 'entry' : 'entries'} excluded — history not yet fetched.</div>
             )}
             {r.dateRange && (
-              <div className="section-note">
+              <div className="stats-card-note">
                 Current-booking date range: {fmtDate(r.dateRange.min)} – {fmtDate(r.dateRange.max)}
               </div>
             )}
@@ -502,18 +490,15 @@ export default function StatsPage() {
   const stats = useMemo(() => (log ? computeStats(log) : null), [log])
 
   return (
-    <div className="app">
-      <Header />
-      <div className="controls">
-        <Link to="/" className="back-link">← Main Page</Link>
-      </div>
+    <div className="stats-page">
+      <section className="lede" aria-label="Statistics"><p className="serif">Statistics</p></section>
       {!stats ? (
         <div className="loading">Crunching numbers...</div>
       ) : (
         <>
-          <div className="stats-tabs">
+          <div className="deep-tabs stats-tabs" role="group" aria-label="Statistics sections">
             {TABS.map(t => (
-              <button key={t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>{t}</button>
+              <button key={t} className={tab === t ? 'active' : ''} aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</button>
             ))}
           </div>
           <div className="stats-panel">
