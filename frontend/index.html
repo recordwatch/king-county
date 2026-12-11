@@ -5,6 +5,10 @@
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>King County Jail Roster Monitor</title>
+    <!-- Applies a saved light/dark choice before the page paints, so it never flashes. -->
+    <script>
+      try { var t = localStorage.getItem('hub-theme'); if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t; } catch (e) {}
+    </script>
     <!-- Google tag (gtag.js): one GA4 property for wajaildata.org + all county monitors -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-LD86GBGC48"></script>
     <script>

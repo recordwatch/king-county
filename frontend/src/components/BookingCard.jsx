@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { sourceLabel, entryLagNote } from '../sources'
 import { parseEntryDate, displayEntryDate } from '../dates'
 import { isNoBail } from '../statsUtils'
+import { displayName } from '../names'
 
 function calcTimeHeld(source, start, end) {
   if (!start || !end) return null
@@ -46,22 +47,25 @@ function ChargeRow({ c }) {
     <div className="charge-row">
       <div className="charge-violation">{c.charge || 'Charge pending'}</div>
       {c.court && (
-        <div className="charge-court">{c.court}{c.causeNumber && ` — Cause #${c.causeNumber}`}</div>
+        <div className="charge-sub">{c.court}{c.causeNumber && ` — Cause #${c.causeNumber}`}</div>
       )}
-      {c.rcw && <div className="charge-rcw">RCW/ORD: {c.rcw}</div>}
-      {c.warrant && <div className="charge-warrant">Warrant/Citation: {c.warrant}</div>}
-      {c.arrestAgency && <div className="charge-agency">Arresting agency: {c.arrestAgency}</div>}
+      {c.rcw && <div className="charge-sub">RCW/ORD: {c.rcw}</div>}
+      {c.warrant && <div className="charge-sub">Warrant/Citation: {c.warrant}</div>}
+      {c.arrestAgency && <div className="charge-sub">Arresting agency: {c.arrestAgency}</div>}
       {isNoBail(c)
-        ? <div className="charge-bail">Bail: No bail</div>
-        : c.bail && <div className="charge-bail">Bail: {c.bail}{c.bondType && ` (${c.bondType})`}</div>}
+        ? <div className="charge-sub">Bail: No bail</div>
+        : c.bail && <div className="charge-sub">Bail: {c.bail}{c.bondType && ` (${c.bondType})`}</div>}
       {c.disposition && (
-        <div className="charge-disposition">Disposition: {c.disposition}{c.dispositionDate && ` — ${c.dispositionDate}`}</div>
+        <div className="charge-sub charge-disposition">Disposition: {c.disposition}{c.dispositionDate && ` — ${c.dispositionDate}`}</div>
       )}
     </div>
   )
 }
 
+// One booking as a ruled row that opens to show details, as on Mason's roster
+// page. Same fields as before; only the layout changed.
 export default function BookingCard({ entry }) {
+  // Details are only built once a row is opened (the Released page is long).
   const [open, setOpen] = useState(false)
 
   const isReleased = entry.status === 'released'
@@ -72,117 +76,128 @@ export default function BookingCard({ entry }) {
   // approximate, so the duration built from them is labeled as such.
   const timeHeld = rawTimeHeld && entry.releaseSource !== 'county' ? `about ${rawTimeHeld}` : rawTimeHeld
   const lagNote = entryLagNote(entry)
-  // Earlier bookings only: the top of the card already is this booking.
-  const history = HISTORY_NOTE[entry.source] && entry.bookingHistory
+  // Earlier bookings only: the top of the row already is this booking.
+  const history = open && HISTORY_NOTE[entry.source] && entry.bookingHistory
     ? mergeHistoryRows(entry.bookingHistory.filter(b => b.bookingNumber !== entry.bookingNumber))
     : []
 
   return (
-    <div className={`card ${isReleased ? 'card-released' : 'card-custody'}`}>
-      <div className="card-header" onClick={() => setOpen(!open)}>
-        <div className="card-left">
-          <div className="card-name">
-            {entry.name}
-            <span className="source-badge">{sourceLabel(entry.source)}</span>
-          </div>
-          <div className="card-meta">
-            {/* Issaquah publishes no booking number, only a per-person number. */}
-            {entry.bookingNumber ? `Booking #${entry.bookingNumber}` : entry.personNumber ? `Person #${entry.personNumber}` : 'No booking number'} &nbsp;·&nbsp; Booked: {displayEntryDate(entry.source, entry.bookingDate || entry.firstSeen)}
-            {entry.facility && <span> &nbsp;·&nbsp; {entry.facility}</span>}
-            {timeHeld && <span className="card-time-held"> &nbsp;·&nbsp; Held: {timeHeld}</span>}
-          </div>
-          {lagNote && <div className="card-lag-note">{lagNote}</div>}
-        </div>
-        <div className="card-right">
-          <span className={`badge ${isReleased ? 'badge-released' : 'badge-custody'}`}>
+    <details className="inmate-row" onToggle={e => setOpen(e.currentTarget.open)}>
+      <summary>
+        <span className="inmate-name">{displayName(entry.name)}</span>
+        <span className="inmate-meta">
+          {timeHeld && <span className="inmate-held">Held {timeHeld}</span>}
+          <span className="inmate-time">Booked {displayEntryDate(entry.source, entry.bookingDate || entry.firstSeen)}</span>
+          <span className="tag tag-source">{sourceLabel(entry.source)}</span>
+          <span className={`tag ${isReleased ? 'tag-released' : 'tag-custody'}`}>
             {isReleased ? 'Released' : 'In Custody'}
           </span>
-          <span className="card-toggle">{open ? '▲' : '▼'}</span>
+        </span>
+        <svg className="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+        {lagNote && <span className="inmate-note">{lagNote}</span>}
+      </summary>
+
+      {open && <div className="inmate-details">
+        <div className="detail-row">
+          {/* Issaquah publishes no booking number, only a per-person number. */}
+          <span className="detail-label">{entry.bookingNumber ? 'Booking' : entry.personNumber ? 'Person' : 'Booking'}</span>
+          <span className="detail-value">
+            {entry.bookingNumber ? `#${entry.bookingNumber}` : entry.personNumber ? `#${entry.personNumber}` : 'No booking number'}
+          </span>
         </div>
-      </div>
+        {entry.facility && (
+          <div className="detail-row">
+            <span className="detail-label">Facility</span>
+            <span className="detail-value">{entry.facility}</span>
+          </div>
+        )}
+        {isReleased && entry.releasedAt && (
+          <div className="detail-row">
+            <span className="detail-label">Released</span>
+            <span className="detail-value">
+              {displayEntryDate(entry.source, entry.releasedAt)}
+              {timeHeld && <span className="inmate-held"> · Time held: {timeHeld}</span>}
+            </span>
+          </div>
+        )}
 
-      {open && (
-        <div className="card-body">
-          {isReleased && entry.releasedAt && (
-            <div className="card-release-row">
-              Released: {displayEntryDate(entry.source, entry.releasedAt)}{timeHeld && <span className="card-time-held-detail"> &nbsp;·&nbsp; Time held: {timeHeld}</span>}
-            </div>
-          )}
+        {entry.docMatch && (
+          <div className="doc-match">
+            Now in WA DOC custody — {entry.docMatch.facility} (DOC #{entry.docMatch.docNumber})
+          </div>
+        )}
 
-          {entry.docMatch && (
-            <div className="card-doc-match">
-              Now in WA DOC custody — {entry.docMatch.facility} (DOC #{entry.docMatch.docNumber})
-            </div>
-          )}
+        {!isReleased && entry.scheduledReleaseDate && (
+          <div className="detail-row">
+            <span className="detail-label">Scheduled release</span>
+            <span className="detail-value">{entry.scheduledReleaseDate}</span>
+          </div>
+        )}
 
-          {!isReleased && entry.scheduledReleaseDate && (
-            <div className="card-release-row">
-              Scheduled release: {entry.scheduledReleaseDate}
-            </div>
-          )}
+        {/* Booking-level fields (KC DAJD, from the DAJD portal; Kent's
+            totalBail). SCORE's agency is per charge, shown in ChargeRow. */}
+        {entry.arrestingAgency && (
+          <div className="detail-row">
+            <span className="detail-label">Arresting agency</span>
+            <span className="detail-value">{entry.arrestingAgency}</span>
+          </div>
+        )}
+        {entry.totalBail && (
+          <div className="detail-row">
+            <span className="detail-label">Total bail</span>
+            <span className="detail-value">{entry.totalBail}</span>
+          </div>
+        )}
 
-          {/* Booking-level fields (KC DAJD, from the DAJD portal; Kent's
-              totalBail). SCORE's agency is per charge, shown in ChargeRow. */}
-          {(entry.arrestingAgency || entry.totalBail) && (
-            <div className="card-release-row">
-              {entry.arrestingAgency && <span>Arresting agency: {entry.arrestingAgency}</span>}
-              {entry.arrestingAgency && entry.totalBail && <span> &nbsp;·&nbsp; </span>}
-              {entry.totalBail && <span>Total bail: {entry.totalBail}</span>}
-            </div>
-          )}
+        {entry.charges && entry.charges.length > 0 ? (
+          <div className="charges">
+            <h4 className="detail-label">Charges ({entry.charges.length})</h4>
+            {entry.charges.map((c, i) => <ChargeRow key={i} c={c} />)}
+          </div>
+        ) : (
+          <div className="charges">
+            <h4 className="detail-label">Charges</h4>
+            <div className="charge-row charge-sub">Not yet available — check back shortly.</div>
+          </div>
+        )}
 
-          {entry.charges && entry.charges.length > 0 ? (
-            <div className="card-charges">
-              <div className="charges-title">Charges ({entry.charges.length})</div>
-              {entry.charges.map((c, i) => <ChargeRow key={i} c={c} />)}
-            </div>
-          ) : (
-            <div className="card-charges">
-              <div className="charges-title">Charges</div>
-              <div className="charge-row charge-pending">
-                Not yet available — check back shortly.
+        {entry.priorBookings && entry.priorBookings.length > 0 && (
+          <div className="charges">
+            <h4 className="detail-label">Booking History</h4>
+            {entry.priorBookings.map((b, i) => (
+              <div key={i} className="prior-booking">
+                <div className="prior-booking-header">
+                  Booking #{b.bookingNumber} · Booked: {b.bookedDate}
+                  {b.releasedDate && <span> · Released: {b.releasedDate}</span>}
+                </div>
+                {b.charges.map((c, j) => <ChargeRow key={j} c={c} />)}
               </div>
-            </div>
-          )}
+            ))}
+          </div>
+        )}
 
-          {entry.priorBookings && entry.priorBookings.length > 0 && (
-            <div className="card-history">
-              <div className="charges-title">Booking History</div>
-              {entry.priorBookings.map((b, i) => (
-                <div key={i} className="prior-booking">
-                  <div className="prior-booking-header">
-                    Booking #{b.bookingNumber} &nbsp;·&nbsp; Booked: {b.bookedDate}
-                    {b.releasedDate && <span> &nbsp;·&nbsp; Released: {b.releasedDate}</span>}
-                  </div>
-                  {b.charges.map((c, j) => <ChargeRow key={j} c={c} />)}
+        {/* SCORE's and KC DAJD's bookingHistory, without this row's own
+            booking (KC always lists it; SCORE once it's released). Hidden
+            when no earlier booking is left. KC's rows carry an arrest
+            time; SCORE's a booked time and release type. */}
+        {history.length > 0 && (
+          <div className="charges">
+            <h4 className="detail-label">Booking History</h4>
+            <div className="charge-sub">{HISTORY_NOTE[entry.source]}</div>
+            {history.map((b, i) => (
+              <div key={i} className="prior-booking">
+                <div className="prior-booking-header">
+                  Booking #{b.bookingNumber}
+                  {b.dateBooked && <span> · Booked: {b.dateBooked}</span>}
+                  {b.dateArrested && <span> · Arrested: {displayEntryDate(entry.source, b.dateArrested)}</span>}
+                  {b.dateReleased && <span> · Released: {displayEntryDate(entry.source, b.dateReleased)}</span>}
+                  {b.releaseTypes.length > 0 && <span> · {b.releaseTypes.join(' / ')}</span>}
                 </div>
-              ))}
-            </div>
-          )}
-
-          {/* SCORE's and KC DAJD's bookingHistory, without this card's own
-              booking (KC always lists it; SCORE once it's released). Hidden
-              when no earlier booking is left. KC's rows carry an arrest
-              time; SCORE's a booked time and release type. */}
-          {history.length > 0 && (
-            <div className="card-history">
-              <div className="charges-title">Booking History</div>
-              <div className="card-history-note">{HISTORY_NOTE[entry.source]}</div>
-              {history.map((b, i) => (
-                <div key={i} className="prior-booking">
-                  <div className="prior-booking-header">
-                    Booking #{b.bookingNumber}
-                    {b.dateBooked && <span> &nbsp;·&nbsp; Booked: {b.dateBooked}</span>}
-                    {b.dateArrested && <span> &nbsp;·&nbsp; Arrested: {displayEntryDate(entry.source, b.dateArrested)}</span>}
-                    {b.dateReleased && <span> &nbsp;·&nbsp; Released: {displayEntryDate(entry.source, b.dateReleased)}</span>}
-                    {b.releaseTypes.length > 0 && <span> &nbsp;·&nbsp; {b.releaseTypes.join(' / ')}</span>}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-    </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>}
+    </details>
   )
 }
