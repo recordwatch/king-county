@@ -432,45 +432,84 @@ function DetentionTab({ stats }) {
   )
 }
 
+// Rows in this order: sources with a jail-published history first (they have a
+// 12-month rate), then Issaquah (from our own tracking), then Kirkland (no rate).
+const REPEAT_ORDER = ['score', 'kent', 'kc_dajd', 'issaquah', 'kirkland']
+
+function RepeatCell({ r, basis }) {
+  if (basis === 'none') return <td className="stats-table-pct">Not available</td>
+  if (!r) return <td className="stats-table-pct">—</td>
+  if (r.included === 0) {
+    return (
+      <td className="stats-table-pct">
+        {basis === 'tracked' && r.availableFrom ? `From ${fmtDate(r.availableFrom)}` : '—'}
+      </td>
+    )
+  }
+  return (
+    <td className="stats-table-num">
+      {(r.rate * 100).toFixed(1)}%
+      <div className="stats-table-pct">{r.repeats.toLocaleString()} of {r.included.toLocaleString()}</div>
+    </td>
+  )
+}
+
 function RepeatBookingsTab({ stats }) {
   const { repeatRates } = stats
-  const available = ['score', 'kent']
-  const unavailable = ['kirkland', 'issaquah', 'kc_dajd']
+  const kc = repeatRates.kc_dajd.twelveMonths
+  const iss = repeatRates.issaquah
   return (
     <div>
       <div className="stats-card-note">
-        Definition: had another booking at this same jail in the 12 months before this booking.
-        These are within-jail rates — bookings at other jails in this dataset are not counted.
-        Kirkland, Issaquah and King County DAJD don't publish booking history data.
+        Share of bookings where the same person had another booking at the same jail in the 12 months
+        or 60 days before. Only bookings at that jail count, not bookings at the other jails on this site.
+        A repeat booking is not a new conviction: people are booked on warrants, holds and charges that
+        are later dropped.
       </div>
-      {available.map(id => {
-        const r = repeatRates[id]
-        if (!r) return null
-        return (
-          <div className="agency-block" key={id}>
-            <div className="agency-name">{sourceLabel(id)}</div>
-            <Ledger>
-              <LedgerRow num={r.rate !== null ? (r.rate * 100).toFixed(1) + '%' : '—'} label="Repeat Rate" />
-              <LedgerRow num={r.included.toLocaleString()} label="Bookings in Sample" />
-              <LedgerRow num={r.repeats.toLocaleString()} label="Had Prior Booking" sub="in preceding 12 mo" />
-            </Ledger>
-            {r.nullExcluded > 0 && (
-              <div className="stats-card-note">{r.nullExcluded} {r.nullExcluded === 1 ? 'entry' : 'entries'} excluded — history not yet fetched.</div>
-            )}
-            {r.dateRange && (
-              <div className="stats-card-note">
-                Current-booking date range: {fmtDate(r.dateRange.min)} – {fmtDate(r.dateRange.max)}
-              </div>
-            )}
-          </div>
-        )
-      })}
-      {unavailable.map(id => (
-        <div className="agency-block" key={id}>
-          <div className="agency-name">{sourceLabel(id)}</div>
-          <div className="agency-meta">Not available — this source doesn&apos;t publish booking history.</div>
-        </div>
-      ))}
+      <table className="stats-table stats-recidivism-table">
+        <thead>
+          <tr>
+            <th>Agency</th>
+            <th style={{ textAlign: 'right' }}>12-mo repeat booking</th>
+            <th style={{ textAlign: 'right' }}>60-day repeat booking</th>
+          </tr>
+        </thead>
+        <tbody>
+          {REPEAT_ORDER.map(id => {
+            const r = repeatRates[id]
+            if (!r) return null
+            return (
+              <tr key={id}>
+                <td>{sourceLabel(id)}</td>
+                <RepeatCell r={r.twelveMonths} basis={r.basis} />
+                <RepeatCell r={r.sixtyDays} basis={r.basis} />
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+      <div className="stats-card-note">
+        <strong>{sourceLabel('score')}, {sourceLabel('kent')}, {sourceLabel('kc_dajd')}:</strong> from each
+        person's booking history as the jail itself publishes it. Bookings whose history we haven't read
+        are left out{kc && kc.nullExcluded > 0 && (
+          <> ({kc.nullExcluded.toLocaleString()} at King County, mostly releases from before we began reading
+          the county's jail lookup in September 2026, so its sample leans toward people held since then)</>
+        )}. The county's lookup shows about the past year from the day we read it, so a few 12-month
+        priors at King County may fall outside it, which would make that rate slightly low.
+      </div>
+      <div className="stats-card-note">
+        <strong>{sourceLabel('issaquah')}:</strong> Issaquah publishes no booking history, but it gives each
+        person a number, so earlier bookings are the ones this site recorded
+        {iss.sixtyDays && iss.sixtyDays.trackingStart && <> since {fmtDate(iss.sixtyDays.trackingStart)}</>}.
+        Only bookings made a full window after that count, so every one had its whole window watched:
+        the 60-day rate counts bookings from {fmtDate(iss.sixtyDays && iss.sixtyDays.availableFrom)} on,
+        and the 12-month rate starts {fmtDate(iss.twelveMonths && iss.twelveMonths.availableFrom)}.
+        Small samples swing a lot.
+      </div>
+      <div className="stats-card-note">
+        <strong>{sourceLabel('kirkland')}:</strong> not available. Kirkland publishes no booking history and no
+        person number, only names, and matching on names would count different people who share a name.
+      </div>
     </div>
   )
 }
