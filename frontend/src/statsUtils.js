@@ -547,53 +547,113 @@ export function computeStats(log) {
     }
   }
 
-  // --- Repeat bookings (SCORE + Kent only — both have per-person booking
-  // history from the source itself; Kirkland and KC DAJD do not)
-  // Definition: had another booking at this same jail in the 12 months
-  // before this booking.
-  //
-  // SCORE's bookingHistory includes the current booking; it's excluded by
-  // matching bookingNumber so it doesn't count as a prior booking against
-  // itself. Kent's priorBookings already contains only prior bookings.
-  // Null histories are excluded from both rates.
-  function repeatRateFor(entries, historyKey, priorDateKey, selfBookingKey) {
-    let included = 0, repeats = 0, nullExcluded = 0
-    const dates = []
-    for (const e of entries) {
-      const hist = e[historyKey]
-      if (hist === null || hist === undefined) { nullExcluded++; continue }
-      included++
-      const curDate = new Date(e.bookingDate)
-      if (isNaN(curDate)) continue
-      dates.push(curDate)
-      const twelveBack = new Date(curDate)
-      twelveBack.setFullYear(twelveBack.getFullYear() - 1)
-      const others = selfBookingKey
-        ? hist.filter(h => h[selfBookingKey] !== e.bookingNumber)
-        : hist
-      if (others.some(h => {
-        const d = new Date(h[priorDateKey])
-        return !isNaN(d) && d >= twelveBack && d < curDate
-      })) repeats++
-    }
-    return {
-      included,
-      nullExcluded,
-      repeats,
-      rate: included > 0 ? repeats / included : null,
-      dateRange: dates.length
-        ? { min: new Date(Math.min(...dates)), max: new Date(Math.max(...dates)) }
-        : null,
-    }
-  }
-
-  const repeatRates = {
-    score: repeatRateFor(bySource.score || [], 'bookingHistory', 'dateBooked', 'bookingNumber'),
-    kent: repeatRateFor(bySource.kent || [], 'priorBookings', 'bookedDate', 'bookingNumber'),
-    kirkland: null,
-    issaquah: null,
-    kc_dajd: null,
-  }
+  const repeatRates = repeatBookingRates(bySource)
 
   return { totals, trends, crimeTypes, stayLength, releaseReasons, bail, agencies, detention, repeatRates }
+}
+
+// --- Repeat bookings ------------------------------------------------------
+// Definition: the booking had another booking of the same person at this same
+// jail in the window (12 months or 60 days) before it. Within-jail only:
+// bookings at the other jails on this site are never counted.
+//
+// Two ways to know someone's earlier bookings:
+//  - 'source': the jail publishes the person's booking history (SCORE's
+//    Booking List, Kent's priorBookings, KC DAJD's portal Bookings
+//    sub-table). Each booking's own row is left out by booking number.
+//    Bookings whose history we haven't fetched (null) are left out.
+//  - 'tracked': no published history, but a real per-person number
+//    (Issaquah's personNumber), so earlier bookings are the ones we
+//    recorded ourselves. Only bookings made at least one full window after
+//    tracking began are counted, so every one had its whole window watched.
+// Kirkland publishes neither (no person id, only a name), so it has no rate:
+// matching on names would count different people with the same name.
+const REPEAT_WINDOWS = { twelveMonths: 'twelveMonths', sixtyDays: 'sixtyDays' }
+const DAY_MS = 24 * 60 * 60 * 1000
+
+export const REPEAT_SOURCES = {
+  score: { basis: 'source', historyKey: 'bookingHistory', dateKey: 'dateBooked' },
+  kent: { basis: 'source', historyKey: 'priorBookings', dateKey: 'bookedDate' },
+  // The portal publishes an arrest time per booking, no separate booked time.
+  kc_dajd: { basis: 'source', historyKey: 'bookingHistory', dateKey: 'dateArrested' },
+  issaquah: { basis: 'tracked', personKey: 'personNumber' },
+  kirkland: { basis: 'none' },
+}
+
+function windowStart(bookedAt, window) {
+  if (window === REPEAT_WINDOWS.sixtyDays) return new Date(bookedAt.getTime() - 60 * DAY_MS)
+  const d = new Date(bookedAt)
+  d.setFullYear(d.getFullYear() - 1)
+  return d
+}
+
+function rateResult(included, repeats, extra = {}) {
+  return { included, repeats, rate: included > 0 ? repeats / included : null, ...extra }
+}
+
+// Rate from the jail's own published booking history.
+function sourceHistoryRate(source, entries, cfg, window) {
+  let included = 0, repeats = 0, nullExcluded = 0, unparseable = 0
+  for (const e of entries) {
+    const hist = e[cfg.historyKey]
+    if (!Array.isArray(hist)) { nullExcluded++; continue }
+    const bookedAt = parseEntryDate(source, e.bookingDate)
+    if (isNaN(bookedAt)) { unparseable++; continue }
+    included++
+    const from = windowStart(bookedAt, window)
+    if (hist.some(h => {
+      if (h.bookingNumber === e.bookingNumber) return false
+      const d = parseEntryDate(source, h[cfg.dateKey])
+      return !isNaN(d) && d >= from && d < bookedAt
+    })) repeats++
+  }
+  return rateResult(included, repeats, { nullExcluded, unparseable })
+}
+
+// Rate from the bookings we recorded ourselves, matched by per-person number.
+// Returns availableFrom (the first booking date that counts) so the page can
+// say when a not-yet-available rate starts.
+function trackedRate(source, entries, cfg, window) {
+  const seen = entries.map(e => parseEntryDate(source, e.firstSeen)).filter(d => !isNaN(d))
+  if (!seen.length) return rateResult(0, 0, { availableFrom: null })
+  const trackingStart = new Date(Math.min(...seen))
+  const availableFrom = window === REPEAT_WINDOWS.sixtyDays
+    ? new Date(trackingStart.getTime() + 60 * DAY_MS)
+    : (d => { d.setFullYear(d.getFullYear() + 1); return d })(new Date(trackingStart))
+
+  const byPerson = new Map()
+  for (const e of entries) {
+    const id = e[cfg.personKey]
+    const at = parseEntryDate(source, e.bookingDate)
+    if (!id || isNaN(at)) continue
+    if (!byPerson.has(id)) byPerson.set(id, [])
+    byPerson.get(id).push({ idnum: e.idnum, at })
+  }
+
+  let included = 0, repeats = 0
+  for (const e of entries) {
+    const id = e[cfg.personKey]
+    const bookedAt = parseEntryDate(source, e.bookingDate)
+    if (!id || isNaN(bookedAt) || bookedAt < availableFrom) continue
+    included++
+    const from = windowStart(bookedAt, window)
+    if (byPerson.get(id).some(o => o.idnum !== e.idnum && o.at >= from && o.at < bookedAt)) repeats++
+  }
+  return rateResult(included, repeats, { trackingStart, availableFrom })
+}
+
+export function repeatBookingRates(bySource) {
+  const out = {}
+  for (const [source, cfg] of Object.entries(REPEAT_SOURCES)) {
+    const entries = bySource[source] || []
+    const calc = cfg.basis === 'source' ? sourceHistoryRate
+      : cfg.basis === 'tracked' ? trackedRate
+      : null
+    out[source] = {
+      basis: cfg.basis,
+      twelveMonths: calc ? calc(source, entries, cfg, REPEAT_WINDOWS.twelveMonths) : null,
+      sixtyDays: calc ? calc(source, entries, cfg, REPEAT_WINDOWS.sixtyDays) : null,
+    }
+  }
+  return out
 }
