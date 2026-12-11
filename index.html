@@ -5,6 +5,10 @@
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>King County Jail Roster Monitor</title>
+    <!-- Applies a saved light/dark choice before the page paints, so it never flashes. -->
+    <script>
+      try { var t = localStorage.getItem('hub-theme'); if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t; } catch (e) {}
+    </script>
     <!-- Google tag (gtag.js): one GA4 property for wajaildata.org + all county monitors -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-LD86GBGC48"></script>
     <script>
@@ -13,8 +17,8 @@
       gtag('js', new Date());
       gtag('config', 'G-LD86GBGC48', { content_group: 'king' });
     </script>
-    <script type="module" crossorigin src="./assets/index-70ee3eea.js"></script>
-    <link rel="stylesheet" href="./assets/index-40d06234.css">
+    <script type="module" crossorigin src="./assets/index-3a5b5d67.js"></script>
+    <link rel="stylesheet" href="./assets/index-376f7a54.css">
   </head>
   <body>
     <div id="root"></div>
