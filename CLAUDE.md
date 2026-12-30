@@ -174,7 +174,9 @@ Since 2026-10-03, at the user's request, the Stats Agencies tab combines SCORE, 
 - `docMatch` (frontend-only, attached by `App.jsx`, not stored in the source's own files) -- present only on released entries with a confirmed, unambiguous WA DOC cross-reference match: `{ docNumber, facility, housingAssignment, ambiguous: false, ... }`.
 
 ## Color scheme
-- Steel/brass theme — dark charcoal background (#14181C), brass/gold accent (#C9A227), distinct from every sibling county (Kitsap=blue, Pierce=green, Thurston=amber/bronze, Whatcom=violet/storm, Grays Harbor=teal/harbor).
+- Gray look since 2026-12-30, shared with wajaildata.org: palette in `frontend/src/theme.css` (from `mason-jail-roster` `GRAY_COLORS`), Barlow Condensed headings, Lato body, Cardo italic names in a lighter card, charcoal top bar, double line kept under the header
+- Light only: dark mode and its toggle were removed (user's call); page is cream `#F2EFE6`, name cards `#FBF9F4`
+- Red, yellow and green are only for data, never decoration; no blue
 
 ## Related projects
 - **Whatcom Jail Monitor** — https://theonlytacocat.github.io/whatcom-jail-monitor/ (the structural template this repo is based on)

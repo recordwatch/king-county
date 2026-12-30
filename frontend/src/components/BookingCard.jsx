@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { sourceLabel, entryLagNote } from '../sources'
-import { parseEntryDate, displayEntryDate } from '../dates'
+import { parseEntryDate, prettyEntryDate } from '../dates'
 import { isNoBail } from '../statsUtils'
 import { displayName } from '../names'
 
@@ -87,7 +87,7 @@ export default function BookingCard({ entry }) {
         <span className="inmate-name">{displayName(entry.name)}</span>
         <span className="inmate-meta">
           {timeHeld && <span className="inmate-held">Held {timeHeld}</span>}
-          <span className="inmate-time">Booked {displayEntryDate(entry.source, entry.bookingDate || entry.firstSeen)}</span>
+          <span className="inmate-time">Booked {prettyEntryDate(entry.source, entry.bookingDate || entry.firstSeen)}</span>
           <span className="tag tag-source">{sourceLabel(entry.source)}</span>
           <span className={`tag ${isReleased ? 'tag-released' : 'tag-custody'}`}>
             {isReleased ? 'Released' : 'In Custody'}
@@ -115,7 +115,7 @@ export default function BookingCard({ entry }) {
           <div className="detail-row">
             <span className="detail-label">Released</span>
             <span className="detail-value">
-              {displayEntryDate(entry.source, entry.releasedAt)}
+              {prettyEntryDate(entry.source, entry.releasedAt)}
               {timeHeld && <span className="inmate-held"> · Time held: {timeHeld}</span>}
             </span>
           </div>
@@ -189,8 +189,8 @@ export default function BookingCard({ entry }) {
                 <div className="prior-booking-header">
                   Booking #{b.bookingNumber}
                   {b.dateBooked && <span> · Booked: {b.dateBooked}</span>}
-                  {b.dateArrested && <span> · Arrested: {displayEntryDate(entry.source, b.dateArrested)}</span>}
-                  {b.dateReleased && <span> · Released: {displayEntryDate(entry.source, b.dateReleased)}</span>}
+                  {b.dateArrested && <span> · Arrested: {prettyEntryDate(entry.source, b.dateArrested)}</span>}
+                  {b.dateReleased && <span> · Released: {prettyEntryDate(entry.source, b.dateReleased)}</span>}
                   {b.releaseTypes.length > 0 && <span> · {b.releaseTypes.join(' / ')}</span>}
                 </div>
               </div>

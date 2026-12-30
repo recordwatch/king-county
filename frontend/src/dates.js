@@ -80,3 +80,32 @@ export function entryTime(source, raw) {
   const h12 = p.hour % 12 || 12
   return `${h12}:${String(p.minute).padStart(2, '0')} ${p.hour >= 12 ? 'PM' : 'AM'}`
 }
+
+// Page-wide look for dates, matching the dateline at the top ("Wednesday,
+// December 30, 2026"): the month is spelled out and times are 12-hour with no
+// seconds. A value that is only a date shows without a time, and one that
+// doesn't parse is shown exactly as stored.
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const DATE_ONLY = /^(\d{1,2}\/\d{1,2}\/\d{2,4}|\d{4}-\d{2}-\d{2})$/
+
+function prettyFromParts(p, withTime) {
+  if (!p || p.month < 1 || p.month > 12) return null
+  const day = `${SHORT_MONTHS[p.month - 1]} ${p.day}, ${p.year}`
+  if (!withTime) return day
+  return `${day}, ${p.hour % 12 || 12}:${String(p.minute).padStart(2, '0')} ${p.hour >= 12 ? 'PM' : 'AM'}`
+}
+
+// A booking, release or arrest time from any source ("Dec 30, 2026, 3:03 AM").
+export function prettyEntryDate(source, raw) {
+  if (!raw) return raw
+  const withTime = !DATE_ONLY.test(String(raw).trim())
+  return prettyFromParts(entryDateParts(source, raw), withTime) || displayEntryDate(source, raw)
+}
+
+// Our own stamps ("12/30/2026, 04:01:49", Pacific) for the per-source and
+// stats "as of" lines; read from the digits, so nothing shifts by time zone.
+export function prettyStamp(raw) {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4}),?\s+(\d{1,2}):(\d{2})/.exec(raw || '')
+  if (!m) return raw
+  return prettyFromParts({ month: +m[1], day: +m[2], year: +m[3], hour: +m[4], minute: +m[5] }, true) || raw
+}
