@@ -87,7 +87,7 @@ function Page({ status, title, search, setSearch, source, setSource, children })
   )
 }
 
-function BookingLog({ entries, groupBy }) {
+function BookingLog({ entries, groupBy, showCount = true }) {
   if (entries.length === 0) {
     return <div className="empty">No records match your search.</div>
   }
@@ -107,7 +107,7 @@ function BookingLog({ entries, groupBy }) {
 
   return (
     <div className="log">
-      <div className="log-count">{entries.length} record{entries.length !== 1 ? 's' : ''}</div>
+      {showCount && <div className="log-count">{entries.length} record{entries.length !== 1 ? 's' : ''}</div>}
       {groups.map(({ key, entries: group }) => (
         <section key={key || 'unknown'}>
           <h2 className="date-label serif">{dayHeading(key)}</h2>
@@ -163,7 +163,7 @@ function InCustodyPage() {
 
   return (
     <Page status={status} search={search} setSearch={setSearch} source={source} setSource={setSource}>
-      {loading ? <div className="loading">Loading records...</div> : <BookingLog entries={filtered} groupBy="bookingDate" />}
+      {loading ? <div className="loading">Loading records...</div> : <BookingLog entries={filtered} groupBy="bookingDate" showCount={search.trim() !== '' || source !== 'all'} />}
     </Page>
   )
 }

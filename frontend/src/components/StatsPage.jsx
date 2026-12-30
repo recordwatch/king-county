@@ -2,6 +2,7 @@ import { Fragment, useState, useEffect, useMemo } from 'react'
 import HBarList from './HBarList'
 import { computeStats } from '../statsUtils'
 import { SOURCES, sourceLabel, combinedLagNote } from '../sources'
+import { prettyStamp } from '../dates'
 
 async function fetchAll(filename) {
   const results = await Promise.all(
@@ -59,7 +60,7 @@ function DataMeta({ stats, status }) {
       {stats.totals.totalBookings.toLocaleString()} bookings tracked
       {stats.totals.dateRange && <> &nbsp;·&nbsp; {fmtDate(stats.totals.dateRange.min)} – {fmtDate(stats.totals.dateRange.max)}</>}
       <br />
-      Data as of: {SOURCES.map(s => `${s.label} ${status?.[s.id]?.lastUpdated || 'no data yet'}`).join(' · ')}
+      Data as of: {SOURCES.map(s => `${s.label} ${status?.[s.id]?.lastUpdated ? prettyStamp(status[s.id].lastUpdated) : 'no data yet'}`).join(' · ')}
     </div>
   )
 }
